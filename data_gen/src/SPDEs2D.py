@@ -1,16 +1,17 @@
 import numpy as np
 from tqdm import tqdm
+from data_gen.src.boundary import check_boundary
 
 
 class SPDE2D():
 
-    def __init__(self, Type='P', IC=lambda x, y: 0, IC_t=lambda x, y: 0, mu=None, sigma=1, BC='P', eps=1, T=None, X=None, Y=None):
+    def __init__(self, Type='P', IC=lambda x, y: 0, IC_t=lambda x, y: 0, mu=None, sigma=1, BC='periodic', eps=1, T=None, X=None, Y=None):
         self.type = Type  # write down an elliptic ("E") or parabolic ("P") type
         self.IC = IC  # Initial condition for the parabolic equations
         self.IC_t = IC_t  # Initial condition for the time derivative
         self.mu = mu  # drift term in case of Parabolic or noise free term in case of Elliptic
         self.sigma = sigma  # sigma(u)*xi
-        self.BC = BC  # Boundary condition 'D' - Dirichlet, 'N' - Neuman, 'P' - periodic
+        self.BC = check_boundary(BC, supported=('periodic',))  # the 2D stencils are periodic
         self.eps = eps  # viscosity
         self.X = X  # discretization of space (O_X space)
         self.Y = Y  # discretization of space (O_Y space)

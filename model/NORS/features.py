@@ -10,10 +10,10 @@ from model.NORS.SPDEs import SPDE
 from model.NORS.utils import load_spde_1d
 
 
-def parabolic_graph(data, height=2, kernel_deg=2, noise_deg=-1.5, free_num=3, deg=7.5):
+def parabolic_graph(data, height=2, kernel_deg=2, noise_deg=-1.5, free_num=3, deg=7.5, boundary="periodic"):
     """Build the DLR/NORS non-singular 1D parabolic MFV graph."""
     rule = Rule(kernel_deg=kernel_deg, noise_deg=noise_deg, free_num=free_num)
-    integration = SPDE(BC="P", T=data["T"], X=data["X"]).Integrate_Parabolic_trees
+    integration = SPDE(BC=boundary, T=data["T"], X=data["X"]).Integrate_Parabolic_trees
     graph_builder = Graph(integration=integration, rule=rule, height=height, deg=deg)
     key = "I_c[u_0]"
     extra_deg = {key: kernel_deg}
@@ -25,7 +25,7 @@ def parabolic_graph(data, height=2, kernel_deg=2, noise_deg=-1.5, free_num=3, de
     return graph
 
 
-def cacheXiFeature(graph, T, X, W, device, batch_size=100, eps=1.0, boundary="P", diff=False):
+def cacheXiFeature(graph, T, X, W, device, batch_size=100, eps=1.0, boundary="periodic", diff=False):
     """DLR-compatible cache of Xi-only 1D model feature vectors.
 
     Returns a tensor with shape [N, T, X, C], where C is len(graph). Features
@@ -41,7 +41,7 @@ def cacheXiFeature(graph, T, X, W, device, batch_size=100, eps=1.0, boundary="P"
     return torch.cat(chunks, dim=0)
 
 
-def build_mfv_1d(graph, T, X, W, U0=None, device=None, batch_size=100, eps=1.0, boundary="P", diff=False):
+def build_mfv_1d(graph, T, X, W, U0=None, device=None, batch_size=100, eps=1.0, boundary="periodic", diff=False):
     """Build full 1D non-singular MFV, optionally including u0-dependent features."""
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu") if device is None else torch.device(device)
     W = torch.as_tensor(W).float()
@@ -76,12 +76,12 @@ def build_mfv_1d_from_mat(
     batch_size=100,
     device=None,
     eps=1.0,
-    boundary="P",
+    boundary="periodic",
     include_u0=True,
 ):
     """Convenience entrypoint: unified MAT file -> 1D MFV tensor and target."""
     data = load_spde_1d(data_path, max_t=max_t, sub_t=sub_t, sub_x=sub_x)
-    graph = parabolic_graph(data, height=height, free_num=free_num)
+    graph = parabolic_graph(data, height=height, free_num=free_num, boundary=boundary)
     u0 = data["sol"][:, 0] if include_u0 else None
     mfv = build_mfv_1d(
         graph,

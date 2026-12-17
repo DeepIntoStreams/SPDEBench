@@ -4,16 +4,17 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from operator import itemgetter
+from data_gen.src.boundary import check_boundary
 
 class ParabolicIntegrate(nn.Module):
-    def __init__(self, graph, BC = 'P', eps = 1, T = None, X = None, device = None, dtype = None):
+    def __init__(self, graph, BC = 'periodic', eps = 1, T = None, X = None, device = None, dtype = None):
         self.factory_kwargs = {'device': device, 'dtype': dtype}
         super().__init__()
         keys = list(graph)
         self.graph = [{keys.index(it): graph[key][it] for it in graph[key]} for key in keys] # model graph
         self.only_xi = [(True if 'u_0' not in key else False) for key in graph.keys()] # if feature is only determined by xi
         self.U0FeatureIndex = [i for i, key in enumerate(self.only_xi) if not key] # index of features containing U0
-        self.BC = BC #Boundary condition 'D' - Dirichlet, 'N' - Neuman, 'P' - periodic
+        self.BC = check_boundary(BC) # boundary condition: 'periodic', 'dirichlet' or 'neumann'
         self.eps = eps # viscosity
         self.X_points = X # discretization of space (O_X space)
         self.T_points = T # discretization of time (O_T space)
@@ -23,7 +24,7 @@ class ParabolicIntegrate(nn.Module):
         self.dt, self.dx = self.T_points[1] - self.T_points[0], self.X_points[1] - self.X_points[0]  # for equaly spaced points
         
         M = self.Parabolic_Matrix(self.N-1, self.dt, self.dx, BC).T     # approximate inverse of (I - Laplacian)
-        M_c = self.Parabolic_Matrix(self.N-1, self.dt, self.dx, 'D').T  # M = (I-\Delta*dt)^{-1}
+        M_c = M  # the initial condition is carried by the same heat operator, with the same boundary condition
         self.register_buffer("M", M)
 
         O = torch.zeros(self.N, self.N, **self.factory_kwargs) # [N, N]
@@ -56,16 +57,16 @@ class ParabolicIntegrate(nn.Module):
     def Parabolic_Matrix(self, N, dt, dx, BC, inverse = True):
         r'''
         (N+1)x(N+1) Matrix approximating (Id - eps * \Delta*dt)^{-1}
-        'D' corresponds to Dirichlet, 'N' to Neuman, 'P' to periodic BC
+        BC is 'dirichlet', 'neumann' or 'periodic'
         Approximate sceletot of the Laplacian
         '''
         A = torch.diag(-2 * torch.ones(N + 1)) + torch.diag(torch.ones(N), diagonal=1) + torch.diag(torch.ones(N), diagonal=-1)
         A = A.to(**self.factory_kwargs)
-        if BC == 'D': # if Dirichlet BC adjust # u(X[0]) = u(X[N]) = 0
+        if BC == 'dirichlet': # if Dirichlet BC adjust # u(X[0]) = u(X[N]) = 0
             A[0,0], A[0,1], A[1,0], A[-1,-1], A[-1,-2], A[-2,-1] = 0, 0, 0, 0, 0, 0
-        if BC == 'N': # if Neuman BC adjust
+        if BC == 'neumann': # if Neuman BC adjust
             A[0,1], A[-1,-2] = 2, 2
-        if BC == 'P':
+        if BC == 'periodic':
             A[-1, 1], A[0, -2] = 1, 1
         
         if inverse:

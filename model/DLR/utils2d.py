@@ -171,7 +171,7 @@ def NS_graph(data, height):
     R = Rule(kernel_deg=2, noise_deg=-2, free_num=2)
 
     # initialize integration map I
-    I = SPDE(BC='P', T=data['T'], X=data['X']).Integrate_Parabolic_trees_2d
+    I = SPDE(BC='periodic', T=data['T'], X=data['X']).Integrate_Parabolic_trees_2d
 
     G = Graph(integration=I, rule=R, height=height, deg=7.5, derivative=True)  # initialize graph
 

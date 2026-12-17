@@ -4,9 +4,10 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 from operator import itemgetter
+from data_gen.src.boundary import check_boundary
 
 class ParabolicIntegrate_2d(nn.Module):
-    def __init__(self, graph, T, X, Y, BC = 'P', eps = 1, device = None, dtype = None):
+    def __init__(self, graph, T, X, Y, BC = 'periodic', eps = 1, device = None, dtype = None):
             self.factory_kwargs = {'device': device, 'dtype': dtype}
             super().__init__()
             keys = list(graph)
@@ -19,7 +20,7 @@ class ParabolicIntegrate_2d(nn.Module):
             self.xiFeatureIndex = sorted(list(set(self.FeatureIndex) & set(self.xiFeatureIndex)))
             self.U0FeatureIndex = [i for i, key in enumerate(self.only_xi) if not key] # index of features containing U0
             self.U0FeatureIndex = sorted(list(set(self.FeatureIndex) & set(self.U0FeatureIndex)))
-            self.BC = BC #Boundary condition 'D' - Dirichlet, 'N' - Neuman, 'P' - periodic
+            self.BC = check_boundary(BC, supported=('periodic',)) # the 2D stencil is periodic
             self.eps = eps # viscosity
             self.X_points = X # discretization of space (O_X space)
             self.Y_points = Y # discretization of space (O_Y space)

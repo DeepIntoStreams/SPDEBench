@@ -7,5 +7,5 @@ from model.NORS.layers import ParabolicIntegrate2D
 class ParabolicIntegrate_2d(ParabolicIntegrate2D):
     """DLR-compatible 2D NORS MFV layer name."""
 
-    def __init__(self, graph, T, X, Y, BC="P", eps=1, device=None, dtype=None):
-        super().__init__(graph, T, X, Y, eps=eps)
+    def __init__(self, graph, T, X, Y, BC="periodic", eps=1, device=None, dtype=None):
+        super().__init__(graph, T, X, Y, bc=BC, eps=eps)

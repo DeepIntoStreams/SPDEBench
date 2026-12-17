@@ -39,7 +39,7 @@ def simulator(a, b, Nx, s, t, Nt, truncation, fix_u0, num):
         truncation=(truncation + 1,),
         num=num,
     )
-    Wave_soln = SPDE(Type='W', BC='P', T=O_T, X=O_X, IC=ic, IC_t=ic_t, mu=mu, sigma=sigma).Wave(W)  # solve wave equation
+    Wave_soln = SPDE(Type='W', BC='periodic', T=O_T, X=O_X, IC=ic, IC_t=ic_t, mu=mu, sigma=sigma).Wave(W)  # solve wave equation
 
     W = W.transpose(0,2,1)
     soln = Wave_soln.transpose(0,2,1)

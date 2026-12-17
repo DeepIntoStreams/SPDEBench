@@ -4,17 +4,18 @@
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
+from data_gen.src.boundary import check_boundary
 
 
 class SPDE():
 
-    def __init__(self, Type='P', IC=lambda x: 0, IC_t=lambda x: 0, mu=None, sigma=1, BC='P', eps=1, T=None, X=None):
+    def __init__(self, Type='P', IC=lambda x: 0, IC_t=lambda x: 0, mu=None, sigma=1, BC='periodic', eps=1, T=None, X=None):
         self.type = Type  # write down an elliptic ("E") or parabolic ("P") type
         self.IC = IC  # Initial condition for the parabolic equations
         self.IC_t = IC_t  # Initial condition for the time derivative
         self.mu = mu  # drift term in case of Parabolic or noise free term in case of Elliptic
         self.sigma = sigma  # sigma(u)*xi
-        self.BC = BC  # Boundary condition 'D' - Dirichlet, 'N' - Neuman, 'P' - periodic
+        self.BC = check_boundary(BC)  # boundary condition: 'periodic', 'dirichlet' or 'neumann'
         self.eps = eps  # viscosity
         self.X = X  # discretization of space (O_X space)
         self.T = T  # discretization of time (O_T space)
@@ -79,14 +80,13 @@ class SPDE():
         return dW, dx, dt
 
     def Parabolic_Matrix(self, N, dt, dx, inverse=True):  # (N+1)x(N+1) Matrix approximating (Id - eps * \Delta*dt)^{-1}
-        # 'D' corresponds to Dirichlet, 'N' to Neuman, 'P' to periodic BC
         # Approximate sceletot of the Laplacian
         A = np.diag(-2 * np.ones(N + 1)) + np.diag(np.ones(N), k=1) + np.diag(np.ones(N), k=-1)
-        if self.BC == 'D':  # if Dirichlet BC adjust # u(X[0]) = u(X[N]) = 0
+        if self.BC == 'dirichlet':  # if Dirichlet BC adjust # u(X[0]) = u(X[N]) = 0
             A[0, 0], A[0, 1], A[1, 0], A[-1, -1], A[-1, -2], A[-2, -1] = 0, 0, 0, 0, 0, 0
-        if self.BC == 'N':  # if Neuman BC adjust
+        if self.BC == 'neumann':  # if Neuman BC adjust
             A[0, 1], A[-1, -2] = 2, 2
-        if self.BC == 'P':
+        if self.BC == 'periodic':
             A[-1, 1], A[0, -2] = 1, 1
 
         if inverse:
@@ -277,7 +277,7 @@ class SPDE():
         # Burger's equation is solved only with periodic boundary conditions due to a slightly easier computation of
         # of spatial derivative.
 
-        self.BC = 'P'
+        self.BC = 'periodic'
         if KdV:  # If KdV equation is considered
             M = self.KdV_Matrix(len(X) - 1, dt, dx).T
         else:

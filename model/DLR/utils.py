@@ -84,7 +84,7 @@ def parabolic_graph(data, height):
     R = Rule(kernel_deg=2, noise_deg=-1.5, free_num=3)
 
     # initialize integration map I
-    I = SPDE(BC='P', T=data['T'], X=data['X']).Integrate_Parabolic_trees
+    I = SPDE(BC='periodic', T=data['T'], X=data['X']).Integrate_Parabolic_trees
 
     G = Graph(integration=I, rule=R, height=height, deg=7.5)  # initialize graph
 

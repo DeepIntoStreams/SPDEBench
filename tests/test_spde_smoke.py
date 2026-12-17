@@ -49,13 +49,13 @@ def test_phi42_smoke():
         fix_u0=True,
     )
 
-    assert x.shape == (3,)
-    assert y.shape == (3,)
+    assert x.shape == (2,)
+    assert y.shape == (2,)
     assert t.shape == (3,)
     assert eps == 4
-    assert w.shape == (1, 3, 3, 3)
-    assert sol_reno.shape == (1, 3, 3, 3)
-    assert sol_expl.shape == (1, 3, 3, 3)
+    assert w.shape == (1, 3, 2, 2)
+    assert sol_reno.shape == (1, 3, 2, 2)
+    assert sol_expl.shape == (1, 3, 2, 2)
 
 
 def test_phi43_smoke(tmp_path):

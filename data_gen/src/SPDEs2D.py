@@ -169,10 +169,9 @@ class SPDE2D():
         # dW, dx, dy, dt = self.initialization(W, T, X, Y, diff)
         J = len(X)
         K = len(Y)
-        Lx = X[J-1] - X[0]
-        Ly = Y[K-1] - Y[0]
 
-        lap = - np.array([[2*Nx**2*np.cos(2*np.pi*k1/(Nx*Lx)) + 2*Ny**2*np.cos(2*np.pi*k2/(Ny*Ly)) for k2 in range(Ny)] for k1 in range(Nx)]) + 2*Ny**2 + 2*Nx**2 
+        # the five-point Laplacian on the ring of the Nx by Ny stored points of a domain of period one
+        lap = - np.array([[2*Nx**2*np.cos(2*np.pi*k1/Nx) + 2*Ny**2*np.cos(2*np.pi*k2/Ny) for k2 in range(Ny)] for k1 in range(Nx)]) + 2*Ny**2 + 2*Nx**2 
         lap[0,0] = 1
         lap_ = 0.5*dt*self.eps*lap
     
@@ -206,63 +205,37 @@ class SPDE2D():
     #     return a_eps
     
     def Renormalize_Constant(self, X_eps, T=None, X=None, Y=None, Kx_max=None, Ky_max=None):
-        Nx = X_eps.shape[2]
-        Ny = X_eps.shape[3]
-        Nt = X_eps.shape[1]
+        """a_eps[t, x, y] = E[X_eps(t, x, y)^2], the variance of the linear solution of FT_solver.
 
-        # Wavenumber grids (non-negative integers only)
-        #kx_vals = np.arange(0, Kx_max + 1)
-       # ky_vals = np.arange(0, Ky_max + 1)
-        #kx_grid, ky_grid = np.meshgrid(kx_vals, ky_vals, indexing='ij')
-        #k_sq = kx_grid**2 + ky_grid**2
+        The noise is a sum of independent sin/cos modes, Kx_max by Ky_max of them, and FT_solver evolves each one
+        on its own: on the grid a mode of harmonic h is an eigenfunction of the Laplacian with the eigenvalue of
+        the harmonic h modulo the number of points. The variance of each mode follows the time step of the
+        solver, and the modes that the grid cannot tell from the constant one are removed, as the solver does.
+        """
+        Nt, Nx, Ny = X_eps.shape[1:]
+        dt = T[1] - T[0]
 
-        kx_vals = np.arange(0, Kx_max + 1)
-        ky_vals = np.arange(0, Ky_max + 1)
-        kx_grid, ky_grid = np.meshgrid(kx_vals, ky_vals, indexing='ij')
+        def modes(count, points):
+            harmonic = (np.arange(count) + 1) // 2           # of the modes 1, cos, sin, cos, sin, ...
+            angle = 2 * np.pi * np.outer(harmonic, np.arange(points)) / points
+            values = np.sqrt(2.0) * np.where(np.arange(count)[:, None] % 2 == 1, np.cos(angle), np.sin(angle))
+            values[0] = 1.0
+            return harmonic, values
 
+        hx, ex = modes(Kx_max, Nx)
+        hy, ey = modes(Ky_max, Ny)
+        eigenvalue = (2.0 * Nx**2 * (1 - np.cos(2 * np.pi * hx / Nx)))[:, None] \
+            + (2.0 * Ny**2 * (1 - np.cos(2 * np.pi * hy / Ny)))[None, :]
+        half = 0.5 * dt * self.eps * eigenvalue
+        removed = (hx % Nx == 0)[:, None] & (hy % Ny == 0)[None, :]
 
-        # Compute sigma_{kx,ky}^2 for all times
-        #with np.errstate(divide='ignore', invalid='ignore'):
-            #k_sq_exp = k_sq[..., np.newaxis]
-            #T_exp = T[np.newaxis, np.newaxis, :]
-            #term = np.where(
-                #k_sq_exp == 0,
-                #self.sigma ** 2 * T_exp,
-                #self.sigma ** 2 / (2.0 * k_sq_exp * 4 * np.pi ** 2) * (1.0 - np.exp(-2.0 * k_sq_exp * 4 * np.pi ** 2 * T_exp))
-            #)
-
-        # # New computation with lambda_k = 4*N_x^2*sin^2(pi*k_x/N_x) + 4*N_y^2*sin^2(pi*k_y/N_y)
-        # lambda_k = 4.0 * Kx_max**2 * np.sin(np.pi * kx_grid / Kx_max)**2 + 4.0 * Ky_max**2 * np.sin(np.pi * ky_grid / Ky_max)**2
-        
-        lambda_k = (2.0 * Nx**2 * (1 - np.cos(2 * np.pi * kx_grid / Nx))
-                  + 2.0 * Ny**2 * (1 - np.cos(2 * np.pi * ky_grid / Ny)))
-        zero_mode = (kx_grid == 0) & (ky_grid == 0)
-
-
-        with np.errstate(divide='ignore', invalid='ignore'):
-              lambda_k_exp = lambda_k[..., np.newaxis]
-              T_exp = T[np.newaxis, np.newaxis, :]
-              term_new = np.where(
-                  zero_mode[..., np.newaxis],
-                  0.0,
-                  self.sigma ** 2 / (2.0 * lambda_k_exp) * (1.0 - np.exp(-2.0 * lambda_k_exp * T_exp))
-             )
-
-        # multiplicities: (0,0)=1, (kx>0,ky=0)=2, (kx=0,ky>0)=2, (kx>0,ky>0)=4
-        W = np.ones_like(kx_grid, dtype=float)
-        if Kx_max >= 1 and Ky_max >= 1:
-            W[1:, 1:] = 4.0
-        if Ky_max >= 1:
-            W[0, 1:] = 2.0
-        if Kx_max >= 1:
-            W[1:, 0] = 2.0
-        W[0,0] =0.0
-
-        # term has shape (Kx+1, Ky+1, Nt); weighted sum over kx,ky -> (Nt,)
-        S = (W[..., None] * term_new).sum(axis=(0, 1))
-
-        # Broadcast to (Nt, Nx, Ny)
-        a_eps = S[:, None, None] * np.ones((Nt, Nx, Ny))
+        a_eps = np.zeros((Nt, Nx, Ny))
+        variance = np.zeros((Kx_max, Ky_max))
+        for n in range(1, Nt):
+            # one step of FT_solver: w <- ((1 - half) w + sigma dW) / (1 + half)
+            variance = ((1 - half)**2 * variance + self.sigma**2 * dt) / (1 + half)**2
+            variance[removed] = 0.0
+            a_eps[n] = np.einsum("kl,kx,ly->xy", variance, ex**2, ey**2)
 
         return a_eps
     

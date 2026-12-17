@@ -536,4 +536,4 @@ class SPDE():
         Data.columns = pd.MultiIndex.from_product([['S' + str(i + 1) for i in range(Data.columns.levshape[0])],
                                                    np.asarray(Data['S1'].columns, dtype=np.float16)])
 
-        return Data
+        return Data

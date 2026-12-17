@@ -2,10 +2,12 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data_gen.examples.gen_phi42 import solver
+from data_gen.src.NoiseND import NoiseND
 from data_gen.src.SPDEs2D import SPDE2D
 
 N = 8
@@ -47,3 +49,20 @@ def test_both_laplacians_act_on_the_same_ring():
     symbol = -2 * N**2 * (1 - np.cos(2 * np.pi * k / N))
     modes = np.exp(2j * np.pi * np.outer(np.arange(N), k) / N)
     assert np.allclose(matrix @ modes, modes * symbol)
+
+
+@pytest.mark.parametrize("truncation", [4, 17])           # 17 modes reach the harmonic 8 = N, the constant mode
+def test_the_renormalisation_constant_is_the_variance_of_the_linear_solution(truncation):
+    np.random.seed(0)
+    steps, dt, sigma = 20, 1e-4, 0.5
+    times, x = np.arange(steps + 1) * dt, np.arange(N) / N
+    noise = NoiseND(basis="sincos").WN_space_time(
+        0, steps * dt, dt, bounds=((0, 1), (0, 1)), steps=(1 / N, 1 / N), truncation=(truncation, truncation),
+        num=3000)[..., :-1, :-1]
+    spde = SPDE2D(sigma=sigma)
+    increments, *_ = spde.initialization(noise, times, x, x)
+    linear = spde.FT_solver(noise, times, x, x, increments, dt)
+    constant = spde.Renormalize_Constant(linear, times, x, x, Kx_max=truncation, Ky_max=truncation)
+    measured = (linear**2).mean(axis=(0, 2, 3))
+    assert np.isfinite(constant).all()
+    assert np.allclose(constant.mean(axis=(1, 2)), measured, rtol=0.03, atol=0)

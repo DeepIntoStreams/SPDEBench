@@ -15,10 +15,10 @@ sys.path.append(osp.join(current_directory, "..", ".."))
 from data_gen.src.NoiseND import NoiseND
 from data_gen.src.SPDEs import SPDE
 
-def simulator(a, b, Nx, s, t, Nt, truncation, sigma, fix_u0, num, lam, basis="sincos", boundary="Periodic"):
+def simulator(a, b, Nx, s, t, Nt, truncation, sigma, fix_u0, num, lam, basis="sincos", boundary="periodic"):
     # enforce basis/boundary combination inside simulator
     valid_combinations = {
-        "sincos": "Periodic",
+        "sincos": "periodic",
     }
     if basis not in valid_combinations or valid_combinations[basis] != boundary:
         raise ValueError(f"Invalid combination of basis '{basis}' and boundary '{boundary}'.")
@@ -78,7 +78,7 @@ def main(cfg: DictConfig):
             sim_params["lam"] = lam
             # explicit basis/boundary for KPZ
             basis = cfg.sim.get("basis", "sincos")
-            boundary = cfg.sim.get("boundary", "Periodic")
+            boundary = cfg.sim.get("boundary", "periodic")
             # remove potential duplicate keys before passing
             sim_params.pop("basis", None)
             sim_params.pop("boundary", None)

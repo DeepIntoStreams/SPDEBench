@@ -169,10 +169,9 @@ class SPDE2D():
         # dW, dx, dy, dt = self.initialization(W, T, X, Y, diff)
         J = len(X)
         K = len(Y)
-        Lx = X[J-1] - X[0]
-        Ly = Y[K-1] - Y[0]
 
-        lap = - np.array([[2*Nx**2*np.cos(2*np.pi*k1/(Nx*Lx)) + 2*Ny**2*np.cos(2*np.pi*k2/(Ny*Ly)) for k2 in range(Ny)] for k1 in range(Nx)]) + 2*Ny**2 + 2*Nx**2 
+        # the five-point Laplacian on the ring of the Nx by Ny stored points of a domain of period one
+        lap = - np.array([[2*Nx**2*np.cos(2*np.pi*k1/Nx) + 2*Ny**2*np.cos(2*np.pi*k2/Ny) for k2 in range(Ny)] for k1 in range(Nx)]) + 2*Ny**2 + 2*Nx**2 
         lap[0,0] = 1
         lap_ = 0.5*dt*self.eps*lap
     

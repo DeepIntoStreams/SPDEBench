@@ -1,10 +1,10 @@
 sim:
   a: 0
   b: 1.0
-  Nx: 31  
+  Nx: 32  # points per period: dx = (b-a)/Nx, the point b is the point a again and is not stored
   c: 0
   d: 1.0
-  Ny: 31  
+  Ny: 32  
   s: 0
   t: 0.025
   Nt: 250  

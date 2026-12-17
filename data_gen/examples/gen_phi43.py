@@ -43,6 +43,7 @@ def build_save_dict(x, y, z, t, w, sol, spde, pre, save_single_path_tcxyz):
         "N": np.array(spde.N, dtype=np.int32),
         "dt": np.array(spde.dt, dtype=np.float64),
         "eps": np.array(spde.eps, dtype=np.float64),
+        "sigma": np.array(spde.sigma, dtype=np.float64),
         "Cmass": np.array(pre.Cmass, dtype=np.float64),
     }
     if pre.Cmass_path is not None:
@@ -59,7 +60,7 @@ def resolve_save_dir(save_dir):
     return osp.abspath(osp.join(current_directory, save_dir))
 
 
-def simulator(N, dt, steps, num, fix_u0, num_tau, tau_max_multiplier, renormalization, seed=0):
+def simulator(N, dt, steps, num, fix_u0, num_tau, tau_max_multiplier, renormalization, seed=0, sigma=1.0):
     spde = SPDE3D(
         N=N,
         dt=dt,
@@ -68,6 +69,7 @@ def simulator(N, dt, steps, num, fix_u0, num_tau, tau_max_multiplier, renormaliz
         num_tau=num_tau,
         tau_max_multiplier=tau_max_multiplier,
         renormalization=renormalization,
+        sigma=sigma,
     )
     pre = spde.precompute()
 

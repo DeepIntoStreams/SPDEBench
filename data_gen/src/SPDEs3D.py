@@ -17,6 +17,14 @@ class Precomp3D:
 
 
 class SPDE3D:
+    """Lattice dynamical Phi^4_3: du = (Delta u - u^3 + Cmass u) dt + sigma dW.
+
+    The noise W is unit lattice white noise; sigma multiplies it in the step,
+    as sigma does in the 1D and 2D solvers. The mass counterterm scales as
+    3 sigma^2 c0 - 9 sigma^4 c1 (u = sigma w gives coupling sigma^2 with unit
+    noise). sigma = 1 reproduces the unit-noise solver bit for bit.
+    """
+
     def __init__(
         self,
         N,
@@ -29,11 +37,16 @@ class SPDE3D:
         tau_max_multiplier=20.0,
         renormalization: Literal["time_dependent", "invariant_measure"] = "invariant_measure",
         device=None,
+        sigma=1.0,
     ):
         if renormalization not in (None, "time_dependent", "invariant_measure"):
             raise ValueError(
                 f"renormalization must be None, 'time_dependent', or 'invariant_measure'; got {renormalization!r}"
             )
+        sigma = float(sigma)
+        if not math.isfinite(sigma):
+            raise ValueError(f"sigma must be a finite number; got {sigma!r}")
+        self.sigma = sigma
         self.N = int(N)
         self.dt = float(dt)
         self.steps = int(steps)
@@ -194,6 +207,10 @@ class SPDE3D:
         if self.renormalization is None:
             return 0.0, None
 
+        # u = sigma w: the Wick constant scales as sigma^2, the sunset as sigma^4.
+        s2 = self.sigma**2
+        s4 = self.sigma**4
+
         centered_modes = torch.as_tensor(
             self._centered_mode_numbers(), dtype=self._torch_dtype(), device=self.device
         )
@@ -209,8 +226,8 @@ class SPDE3D:
                 dtype=self._torch_dtype(),
                 device=self.device,
             )
-            c0_path = self._time_dependent_c0_path(times, lam_box)
-            c1_path = self._time_dependent_c1_path(times, lam_box)
+            c0_path = s2 * self._time_dependent_c0_path(times, lam_box)
+            c1_path = s4 * self._time_dependent_c1_path(times, lam_box)
             cmass_path = 3.0 * c0_path - 9.0 * c1_path
             return float(cmass_path[-1].item()), cmass_path
 
@@ -251,7 +268,7 @@ class SPDE3D:
             integrand[i] = torch.sum(P_full * conv_VV)
 
         c1 = float((2.0**-5) * torch.trapezoid(integrand, taus).item())
-        return 3.0 * c0 - 9.0 * c1, None
+        return 3.0 * (s2 * c0) - 9.0 * (s4 * c1), None
 
     def precompute(self):
         fft_modes = torch.as_tensor(
@@ -383,7 +400,7 @@ class SPDE3D:
     def _semi_implicit_step_from_noise(self, phi, noise, pre=None, step=0):
         pre = self._ensure_precomp(pre)
         drift = -(phi**3) + self._cmass_at_step(pre, step) * phi
-        rhs = phi + self.dt * drift + noise
+        rhs = phi + self.dt * drift + self.sigma * noise
         rhs_hat = torch.fft.rfftn(rhs, dim=(-3, -2, -1))
         phi_next_hat = rhs_hat / pre.solver_denom
         phi_next = torch.fft.irfftn(phi_next_hat, s=(self.M, self.M, self.M), dim=(-3, -2, -1))

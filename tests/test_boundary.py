@@ -75,3 +75,12 @@ def test_2d_supports_only_periodic(boundary):
         ParabolicIntegrate_2d(GRAPH, torch.as_tensor(T), torch.as_tensor(X), torch.as_tensor(Y), BC=boundary)
     SPDE2D(BC="periodic", T=T, X=X, Y=Y)
     ParabolicIntegrate2D(GRAPH, T, X, Y, bc="periodic")
+
+
+def test_periodic_derivative_does_not_count_the_repeated_endpoint():
+    x = np.linspace(0.0, 1.0, 33)                        # both endpoints: x[-1] is x[0] again
+    u = np.sin(2 * np.pi * x)[None]
+    dx = x[1] - x[0]
+    derivative = SPDE(BC="periodic", T=T, X=x).spatial_derivative(u, dx)
+    expected = 2 * np.pi * np.cos(2 * np.pi * x) * np.sin(2 * np.pi * dx) / (2 * np.pi * dx)
+    np.testing.assert_allclose(derivative[0], expected, atol=1e-12)

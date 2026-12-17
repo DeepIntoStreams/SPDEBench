@@ -168,10 +168,12 @@ class SPDE():
 
 
     def spatial_derivative(self, u, dx):
+        # Centred difference on a periodic grid that stores both endpoints: the last point is the first again,
+        # so the neighbour to the left of the first point is the one before the last.
         dudx = np.zeros_like(u)
         dudx[:, 1:-1] = (u[:, 2:] - u[:, :-2]) / (2 * dx)
-        dudx[:, 0] = (u[:, 1] - u[:, -1]) / (2 * dx)
-        dudx[:, -1] = (u[:, 0] - u[:, -2]) / (2 * dx)
+        dudx[:, 0] = (u[:, 1] - u[:, -2]) / (2 * dx)
+        dudx[:, -1] = dudx[:, 0]
         return dudx
     
         # Solves 1D Parabolic semilinear SPDEs, given numpy array of several noises, space time domain and initial conditions

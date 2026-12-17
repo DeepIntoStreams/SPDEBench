@@ -7,6 +7,7 @@ sim:
     num_tau: 48
     tau_max_multiplier: 12.0
     renormalization: time_dependent # one of: invariant_measure, time_dependent, null
+    sigma: 1.0 # noise strength; W is saved without it, as in the 1D and 2D generators
 
 seed: 42
 

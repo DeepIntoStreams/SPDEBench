@@ -6,30 +6,35 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from data_gen.src.boundary import Boundary, check_boundary
 
-def parabolic_matrix_1d(n_points: int, dt: float, dx: float, eps: float, bc: str, *, device=None, dtype=None):
+
+def parabolic_matrix_1d(n_points: int, dt: float, dx: float, eps: float, bc: Boundary, *, device=None, dtype=None):
     kwargs = {"device": device, "dtype": dtype}
     n = n_points - 1
     mat = torch.diag(-2 * torch.ones(n + 1, **kwargs))
     mat += torch.diag(torch.ones(n, **kwargs), diagonal=1)
     mat += torch.diag(torch.ones(n, **kwargs), diagonal=-1)
-    if bc == "D":
+    bc = check_boundary(bc)
+    if bc == "dirichlet":
         mat[0, 0], mat[0, 1], mat[1, 0] = 0, 0, 0
         mat[-1, -1], mat[-1, -2], mat[-2, -1] = 0, 0, 0
-    elif bc == "N":
+    elif bc == "neumann":
         mat[0, 1], mat[-1, -2] = 2, 2
-    elif bc == "P":
-        mat[-1, 1], mat[0, -2] = 1, 1
     else:
-        raise ValueError(f"Unknown boundary condition: {bc}")
+        mat[-1, 1], mat[0, -2] = 1, 1
     eye = torch.eye(n + 1, **kwargs)
     return torch.linalg.inv(eye - eps * dt * mat / (dx**2))
 
 
 class ParabolicIntegrate1D(nn.Module):
-    """DLR-style parabolic feature layer for 1D non-singular SPDEs."""
+    """DLR-style parabolic feature layer for 1D non-singular SPDEs.
 
-    def __init__(self, graph: OrderedDict, t_grid, x_grid, *, bc: str = "P", eps: float = 1.0):
+    ``bc`` is the boundary condition of the equation. The noise integrals and the heat flow of the initial
+    condition use the same one, as the solver does.
+    """
+
+    def __init__(self, graph: OrderedDict, t_grid, x_grid, *, bc: Boundary = "periodic", eps: float = 1.0):
         super().__init__()
         self.graph = OrderedDict(graph)
         self.keys = list(self.graph)
@@ -44,14 +49,12 @@ class ParabolicIntegrate1D(nn.Module):
         self.dx = float(self.x_grid[1] - self.x_grid[0])
 
         mat = parabolic_matrix_1d(self.nx, self.dt, self.dx, eps, bc, dtype=torch.float32).T
-        mat_ic = parabolic_matrix_1d(self.nx, self.dt, self.dx, eps, "D", dtype=torch.float32).T
         self.register_buffer("mat", mat)
-        self.register_buffer("mat_ic", mat_ic)
 
     def I_c(self, u0: torch.Tensor) -> torch.Tensor:
         out = torch.zeros(u0.shape[0], self.nt, self.nx, device=u0.device, dtype=u0.dtype)
         out[:, 0] = u0
-        mat = self.mat_ic.to(device=u0.device, dtype=u0.dtype)
+        mat = self.mat.to(device=u0.device, dtype=u0.dtype)
         for i in range(1, self.nt):
             out[:, i] = out[:, i - 1] @ mat
         return out
@@ -97,10 +100,11 @@ class ParabolicIntegrate1D(nn.Module):
 
 
 class ParabolicIntegrate2D(nn.Module):
-    """DLR-style parabolic feature layer for 2D non-singular SPDEs."""
+    """DLR-style parabolic feature layer for 2D non-singular SPDEs. Its stencil is periodic."""
 
-    def __init__(self, graph: OrderedDict, t_grid, x_grid, y_grid, *, eps: float = 1.0):
+    def __init__(self, graph: OrderedDict, t_grid, x_grid, y_grid, *, bc: Boundary = "periodic", eps: float = 1.0):
         super().__init__()
+        self.bc = check_boundary(bc, supported=("periodic",))
         self.graph = OrderedDict(graph)
         self.keys = list(self.graph)
         self.name_to_index = {name: idx for idx, name in enumerate(self.keys)}

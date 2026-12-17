@@ -42,7 +42,7 @@ def simulator(a, b, Nx, s, t, Nt, truncation, sigma, fix_u0, num):
         truncation=(truncation + 1,),
         num=num,
     )
-    Soln_add = SPDE(BC = 'P', IC = ic, mu = mu, sigma = sigma).Parabolic(W, O_T, O_X) # solve parabolic equation
+    Soln_add = SPDE(BC = 'periodic', IC = ic, mu = mu, sigma = sigma).Parabolic(W, O_T, O_X) # solve parabolic equation
 
     W = W.transpose(0,2,1)
     Soln_add = Soln_add.transpose(0,2,1)

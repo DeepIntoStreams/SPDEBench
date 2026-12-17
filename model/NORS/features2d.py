@@ -14,7 +14,7 @@ def parabolic_graph_2d(data, height=2, kernel_deg=2, noise_deg=-2.0, free_num=2,
     """Build the DLR/NORS non-singular 2D parabolic MFV graph."""
     rule = Rule(kernel_deg=kernel_deg, noise_deg=noise_deg, free_num=free_num)
     mesh_x, mesh_y = torch_mesh_to_numpy_mesh(data["X"], data["Y"])
-    integration = SPDE(BC="P", T=data["T"], X=mesh_x, Y=mesh_y).Integrate_Parabolic_trees_2d
+    integration = SPDE(BC="periodic", T=data["T"], X=mesh_x, Y=mesh_y).Integrate_Parabolic_trees_2d
     graph_builder = Graph(integration=integration, rule=rule, height=height, deg=deg)
     key = "I_c[u_0]"
     extra_deg = {key: kernel_deg}

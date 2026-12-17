@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from data_gen.src.boundary import Boundary, check_boundary
+
 
 class SPDE:
     """Small non-singular SPDE helper used to define NORS integration maps.
@@ -10,8 +12,8 @@ class SPDE:
     implements the parabolic tree integrations needed for MFV construction.
     """
 
-    def __init__(self, BC="P", eps=1.0, T=None, X=None, Y=None):
-        self.BC = BC
+    def __init__(self, BC: Boundary = "periodic", eps=1.0, T=None, X=None, Y=None):
+        self.BC = check_boundary(BC)
         self.eps = eps
         self.T = T
         self.X = X
@@ -20,15 +22,13 @@ class SPDE:
     def _parabolic_matrix(self, n_points, dt, dx, inverse=True):
         n = n_points - 1
         mat = np.diag(-2 * np.ones(n + 1)) + np.diag(np.ones(n), k=1) + np.diag(np.ones(n), k=-1)
-        if self.BC == "D":
+        if self.BC == "dirichlet":
             mat[0, 0], mat[0, 1], mat[1, 0] = 0, 0, 0
             mat[-1, -1], mat[-1, -2], mat[-2, -1] = 0, 0, 0
-        elif self.BC == "N":
+        elif self.BC == "neumann":
             mat[0, 1], mat[-1, -2] = 2, 2
-        elif self.BC == "P":
-            mat[-1, 1], mat[0, -2] = 1, 1
         else:
-            raise ValueError(f"Unknown boundary condition: {self.BC}")
+            mat[-1, 1], mat[0, -2] = 1, 1
         scaled = self.eps * dt * mat / (dx**2)
         return np.linalg.inv(np.eye(n + 1) - scaled) if inverse else scaled
 

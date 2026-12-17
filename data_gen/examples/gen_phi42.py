@@ -13,7 +13,7 @@ from data_gen.src.SPDEs2D import SPDE2D
 
 def solver(a, b, Nx, c, d, Ny, s, t, Nt, num, eps, sigma, fix_u0):
     basis = "sincos"
-    boundary = "Periodic"
+    boundary = "periodic"
     noise = NoiseND(basis=basis)
 
     dx, dy, dt = (b-a)/Nx, (d-c)/Ny, (t - s) / Nt  # space-time increments

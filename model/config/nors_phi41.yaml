@@ -15,7 +15,7 @@ kernel_deg: 2
 noise_deg: -1.5
 deg_cutoff: 7.5
 rs_eps: 1.0
-boundary: P
+boundary: periodic
 
 modes_x: 16
 modes_t: 16

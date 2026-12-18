@@ -47,7 +47,7 @@ def simulator(a, b, Nx, s, t, Nt, noise_type, sigma, truncation, fix_u0, num):
     # Integrate on the noise grid and subsample both paths at the same times.
     if noise_type not in ('Q', 'cyl'):
         raise ValueError(f"Invalid noise type: {noise_type}")
-    stride = 10 if noise_type == 'Q' else 1
+    stride = 10
     W_smooth = noise.WN_space_time(
         s, t, dt / stride,
         bounds=((a, b),),

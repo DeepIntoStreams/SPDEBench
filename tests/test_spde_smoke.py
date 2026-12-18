@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import h5py
 import numpy as np
+import pytest
 import scipy.io
 import torch
 
@@ -11,7 +12,6 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data_gen.examples.gen_KPZ import simulator as kpz_simulator
 from data_gen.examples.gen_KdV import simulator as kdv_simulator
-from data_gen.examples.gen_KdV_unit_dispersion import simulator as kdv_unit_dispersion_simulator
 from data_gen.examples.gen_navier_stokes import simulator as ns_simulator
 from data_gen.examples.gen_phi41 import simulator as phi41_simulator
 from data_gen.examples.gen_phi42 import solver as phi42_simulator
@@ -144,18 +144,20 @@ def test_multiplicative_noise_uses_left_endpoint():
     np.testing.assert_allclose(sol[0, :, 0], [1., 2., 6.])
 
 
-def test_kdv_q_noise():
+@pytest.mark.parametrize("dispersion, burgers", [(-0.1, 6), (-1, -6)])
+def test_kdv_q_noise(dispersion, burgers):
     # Two paths on the default grid. The coarse solve can blow up even for smooth noise.
-    for simulate in (kdv_simulator, kdv_unit_dispersion_simulator):
-        np.random.seed(42)
-        _, t, w, sol = simulate(a=0, b=1, Nx=128, s=0, t=0.5, Nt=50, noise_type="Q",
-                                sigma=0.1, truncation=256, fix_u0=True, num=2)
-        assert len(t) == w.shape[-1] == sol.shape[-1] == 51
-        assert w.shape[0] == sol.shape[0] == 2
-        assert np.max(np.abs(sol)) < 2
+    np.random.seed(42)
+    _, t, w, sol = kdv_simulator(a=0, b=1, Nx=128, s=0, t=0.5, Nt=50, noise_type="Q",
+                                 sigma=0.1, truncation=256, fix_u0=True, num=2,
+                                 dispersion=dispersion, burgers=burgers)
+    assert len(t) == w.shape[-1] == sol.shape[-1] == 51
+    assert w.shape[0] == sol.shape[0] == 2
+    assert np.max(np.abs(sol)) < 2
 
 
-def test_kdv_smoke():
+@pytest.mark.parametrize("dispersion, burgers", [(-0.1, 6), (-1, -6)])
+def test_kdv_smoke(dispersion, burgers):
     np.random.seed(0)
     x, t, w, sol = kdv_simulator(
         a=0.0,
@@ -169,28 +171,8 @@ def test_kdv_smoke():
         truncation=4,
         fix_u0=True,
         num=2,
-    )
-
-    assert x.shape == (9,)
-    assert t.shape == (5,)
-    assert w.shape == (2, 9, 5)
-    assert sol.shape == (2, 8, 5)
-
-
-def test_kdv_unit_dispersion_smoke():
-    np.random.seed(0)
-    x, t, w, sol = kdv_unit_dispersion_simulator(
-        a=0.0,
-        b=1.0,
-        Nx=8,
-        s=0.0,
-        t=0.02,
-        Nt=4,
-        noise_type="cyl",
-        sigma=0.1,
-        truncation=4,
-        fix_u0=True,
-        num=2,
+        dispersion=dispersion,
+        burgers=burgers,
     )
 
     assert x.shape == (9,)

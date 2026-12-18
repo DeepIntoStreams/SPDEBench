@@ -181,7 +181,8 @@ def test_kdv_smoke(dispersion, burgers):
     assert sol.shape == (2, 8, 5)
 
 
-def test_navier_stokes_smoke(tmp_path):
+@pytest.mark.parametrize("T, delta_t, steps", [(0.7, 0.001, 700), (0.14, 0.01, 14)])
+def test_navier_stokes_smoke(tmp_path, T, delta_t, steps):
     np.random.seed(0)
     cfg = SimpleNamespace(
         s=8,
@@ -191,8 +192,8 @@ def test_navier_stokes_smoke(tmp_path):
         kappa=1,
         sigma=0.05,
         truncation=8,
-        T=0.04,
-        delta_t=0.01,
+        T=T,
+        delta_t=delta_t,
         save_dir=f"{tmp_path}/",
         fix_u0=True,
         bsize=1,
@@ -209,8 +210,9 @@ def test_navier_stokes_smoke(tmp_path):
 
     assert os.path.isdir(folder)
     assert os.path.exists(output_path)
-    assert data["sol"].shape == (1, 8, 8, 5)
-    assert data["forcing"].shape == (1, 8, 8, 4)
+    assert data["sol"].shape == (1, 8, 8, steps + 1)
+    assert data["forcing"].shape == (1, 8, 8, steps)
+    assert data["t"][0, -1] == pytest.approx(T)
     cfg.sub_t = 2
     torch.manual_seed(0)
     ns_simulator(cfg)

@@ -14,7 +14,7 @@ import os.path as osp
 import sys
 current_directory = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(osp.join(current_directory, "..", ".."))
-from data_gen.src.generator_sns import navier_stokes_2d
+from data_gen.src.generator_sns import navier_stokes_2d, time_step_count
 from data_gen.src.random_forcing import GaussianRF
 from timeit import default_timer
 
@@ -35,7 +35,7 @@ def simulator(cfg):
 
     # Number of snapshots from solution
     T = cfg.T
-    record_steps = int(T / (cfg.delta_t))
+    record_steps = time_step_count(T, cfg.delta_t)
 
     # Prepare save_dir
     ic_type = 'xi' if cfg.fix_u0 else 'u0_xi'

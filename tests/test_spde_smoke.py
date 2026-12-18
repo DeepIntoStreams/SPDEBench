@@ -192,7 +192,7 @@ def test_navier_stokes_smoke(tmp_path):
         kappa=1,
         sigma=0.05,
         truncation=8,
-        T=0.01,
+        T=0.04,
         delta_t=0.01,
         save_dir=f"{tmp_path}/",
         fix_u0=True,
@@ -203,12 +203,19 @@ def test_navier_stokes_smoke(tmp_path):
         nu=1e-3,
     )
 
+    torch.manual_seed(0)
     folder = ns_simulator(cfg)
     output_path = os.path.join(folder, "NS_small_0.mat")
     data = scipy.io.loadmat(output_path)
 
     assert os.path.isdir(folder)
     assert os.path.exists(output_path)
-    assert data["sol"].shape == (1, 8, 8, 2)
-    assert data["forcing"].shape == (1, 8, 8, 2)
-    assert data["t"].shape == (1, 2)
+    assert data["sol"].shape == (1, 8, 8, 5)
+    assert data["forcing"].shape == (1, 8, 8, 4)
+    cfg.sub_t = 2
+    torch.manual_seed(0)
+    ns_simulator(cfg)
+    coarse = scipy.io.loadmat(output_path)
+    np.testing.assert_array_equal(coarse["t"], data["t"][:, ::2])
+    np.testing.assert_array_equal(coarse["sol"], data["sol"][..., ::2])
+    np.testing.assert_allclose(coarse["forcing"], data["forcing"][..., ::2] + data["forcing"][..., 1::2])

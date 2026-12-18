@@ -2,6 +2,7 @@ import os
 import sys
 from types import SimpleNamespace
 
+import h5py
 import numpy as np
 import scipy.io
 import torch
@@ -14,7 +15,7 @@ from data_gen.examples.gen_KdV_refine import simulator as kdv_refine_simulator
 from data_gen.examples.gen_navier_stokes import simulator as ns_simulator
 from data_gen.examples.gen_phi41 import simulator as phi41_simulator
 from data_gen.examples.gen_phi42 import solver as phi42_simulator
-from data_gen.examples.gen_phi43 import build_save_dict as phi43_build_save_dict
+from data_gen.examples import gen_phi43
 from data_gen.examples.gen_phi43 import simulator as phi43_simulator
 from data_gen.examples.gen_wave import simulator as wave_simulator
 
@@ -58,7 +59,7 @@ def test_phi42_smoke():
     assert sol_expl.shape == (1, 3, 2, 2)
 
 
-def test_phi43_smoke(tmp_path):
+def test_phi43_smoke(tmp_path, monkeypatch):
     np.random.seed(0)
     torch.manual_seed(0)
 
@@ -81,25 +82,15 @@ def test_phi43_smoke(tmp_path):
     assert w.shape == (1, 3, 3, 3, 3)
     assert sol.shape == (1, 3, 3, 3, 3)
 
-    save_path = tmp_path / "phi43_smoke.mat"
-    scipy.io.savemat(
-        save_path,
-        phi43_build_save_dict(
-            x=x,
-            y=y,
-            z=z,
-            t=t,
-            w=w,
-            sol=sol,
-            spde=spde,
-            pre=pre,
-            save_single_path_tcxyz=True,
-        ),
-    )
-
-    data = scipy.io.loadmat(save_path)
+    arrays = gen_phi43.build_save_dict(x, y, z, t, w, sol, spde, pre, save_single_path_tcxyz=True)
+    stem = str(tmp_path / "phi43_smoke")
+    data = scipy.io.loadmat(gen_phi43.save_dataset(stem, arrays))
     assert data["W_single_tcxyz"].shape == (3, 1, 3, 3, 3)
     assert data["sol_single_tcxyz"].shape == (3, 1, 3, 3, 3)
+    monkeypatch.setattr(gen_phi43, "MAT_V5_LIMIT", w.nbytes)
+    with h5py.File(gen_phi43.save_dataset(stem, arrays), "r") as handle:
+        for name, value in arrays.items():
+            np.testing.assert_array_equal(handle[name][()], value)
 
 
 def test_kpz_smoke():

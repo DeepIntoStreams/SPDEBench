@@ -23,8 +23,8 @@ class Phi42FeatureBuilder(nn.Module):
 
     Inputs use ``[batch, time, x, y]`` ordering.  The default noise convention
     matches SPDEBench Phi42 files: ``W`` is a cumulative Brownian field, so xi
-    is ``noise_scale * dW/dt``.  Features are evaluated on the complete time
-    grid and returned as ``[batch, time, x, y, feature]``.
+    is ``noise_scale * dW/dt``.  Features use only the observed frames
+    and are returned as ``[batch, time, x, y, feature]``.
     """
 
     def __init__(
@@ -60,8 +60,8 @@ class Phi42FeatureBuilder(nn.Module):
         )
         identity = torch.zeros_like(laplacian)
         identity[..., 1, 1] = 1.0
-        heat_filter = identity + float(diffusion) * self.dt * laplacian / (self.dx**2)
-        self.register_buffer("heat_filter", heat_filter)
+        heat_filter = identity + float(diffusion) * (self.dt / 2) * laplacian / (self.dx**2)
+        self.register_buffer("heat_filter", heat_filter, persistent=False)
 
     def _check_shape(self, value: torch.Tensor, name: str) -> None:
         expected = (self.nt, self.nx, self.ny)
@@ -71,19 +71,20 @@ class Phi42FeatureBuilder(nn.Module):
                 f"got {tuple(value.shape)}."
             )
 
-    def heat_step(self, value: torch.Tensor) -> torch.Tensor:
+    def heat_step(self, value: torch.Tensor, source: torch.Tensor | float = 0.0) -> torch.Tensor:
+        # Two explicit half-steps keep dt/dx² below 1/2 on the 32² grid at sub_t=5.
         filt = self.heat_filter.to(device=value.device, dtype=value.dtype)
-        padded = F.pad(value.unsqueeze(1), (1, 1, 1, 1), mode="circular")
-        return F.conv2d(padded, filt).squeeze(1)
+        half_increment = source * (self.dt / 2)
+        for _ in range(2):
+            padded = F.pad(value.unsqueeze(1), (1, 1, 1, 1), mode="circular")
+            value = F.conv2d(padded, filt).squeeze(1) + half_increment
+        return value
 
     def heat_integrate(self, source: torch.Tensor) -> torch.Tensor:
-        result = torch.zeros_like(source)
-        for time_index in range(1, self.nt):
-            result[:, time_index] = (
-                self.heat_step(result[:, time_index - 1])
-                + source[:, time_index] * self.dt
-            )
-        return result
+        states = [torch.zeros_like(source[:, 0])]
+        for i in range(1, self.nt):
+            states.append(self.heat_step(states[-1], source[:, i]))
+        return torch.stack(states, dim=1)
 
     def initial_condition_path(self, u0: torch.Tensor) -> torch.Tensor:
         if u0.ndim != 3 or tuple(u0.shape[1:]) != (self.nx, self.ny):

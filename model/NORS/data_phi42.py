@@ -323,6 +323,7 @@ def build_feature_cache(
     expected_metadata = {
         "shape": list(expected_shape),
         "features": list(FEATURE_NAMES),
+        "heat_substeps": 2,
         "diffusion": float(diffusion),
         "noise_scale": float(noise_scale),
         "differentiate_noise": True,

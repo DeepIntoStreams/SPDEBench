@@ -41,6 +41,13 @@ def test_the_varying_initial_condition_has_the_period_of_the_ring():
     assert sol_expl.shape[2:] == (N, N) and np.isfinite(sol_expl).all()
 
 
+def test_explicit_solution_uses_each_noise_increment_once():
+    x = np.arange(N) / N
+    w = np.broadcast_to(np.array([0., 1., 3.])[None, :, None, None], (1, 3, N, N))
+    sol = SPDE2D().Parabolic(w, np.arange(3) * 1e-4, x, x)
+    np.testing.assert_array_equal(sol, w)
+
+
 def test_both_laplacians_act_on_the_same_ring():
     """The matrix of the explicit step and the symbol of the spectral solver are one operator."""
     dx, dt = 1.0 / N, 1e-4

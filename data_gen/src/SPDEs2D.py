@@ -151,7 +151,8 @@ class SPDE2D():
         # u_{n+1} = T^{-1}(F)
         # Solve equations in paralel for every noise/IC simultaneosly
         for i in tqdm(range(1, len(T))):
-            Solution[:, i, :, :] = self.Time_step(W, X, Y, dW, dx, dy, dt, Solution[:, i - 1, :, :], i-1)
+            # dW[:, i] is the increment from i-1 to i. Direct forcing uses the left endpoint.
+            Solution[:, i, :, :] = self.Time_step(W, X, Y, dW, dx, dy, dt, Solution[:, i - 1, :, :], i if diff else i - 1)
 
         return Solution.astype('float32')
     

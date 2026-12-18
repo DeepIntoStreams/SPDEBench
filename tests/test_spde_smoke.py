@@ -18,6 +18,7 @@ from data_gen.examples.gen_phi42 import solver as phi42_simulator
 from data_gen.examples import gen_phi43
 from data_gen.examples.gen_phi43 import simulator as phi43_simulator
 from data_gen.examples.gen_wave import simulator as wave_simulator
+from data_gen.src.general_solver import general_1d_solver
 
 
 def test_phi41_smoke():
@@ -125,6 +126,22 @@ def test_wave_smoke():
     assert t.shape == (5,)
     assert w.shape == (2, 5, 5)
     assert sol.shape == (2, 5, 5)
+
+
+def test_dispersive_step_preserves_small_high_modes():
+    # At 8000 steps the old update amplified this perturbation by six orders of magnitude.
+    x = np.arange(128) / 128
+    u0 = np.sin(2 * np.pi * x) + 1e-8 * np.cos(40 * 2 * np.pi * x)
+    sol, _, _ = general_1d_solver([0, 0, 0, -0.1, 0], u0, np.zeros((8001, 128)),
+                                  mu=lambda u: 0, T=0.5, Burgers=6)
+    amplitude = 2 * np.max(np.abs(np.fft.rfft(sol[0, -1])[38:])) / len(x)
+    assert 1e-9 < amplitude < 1e-7
+
+
+def test_multiplicative_noise_uses_left_endpoint():
+    w = np.broadcast_to(np.array([0., 1., 3.])[:, None], (3, 8))
+    sol, _, _ = general_1d_solver([0] * 5, np.ones(8), w, mu=lambda u: 0, sigma=lambda u: u)
+    np.testing.assert_allclose(sol[0, :, 0], [1., 2., 6.])
 
 
 def test_kdv_q_noise():

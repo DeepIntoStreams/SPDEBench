@@ -11,7 +11,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from data_gen.examples.gen_KPZ import simulator as kpz_simulator
 from data_gen.examples.gen_KdV import simulator as kdv_simulator
-from data_gen.examples.gen_KdV_refine import simulator as kdv_refine_simulator
+from data_gen.examples.gen_KdV_unit_dispersion import simulator as kdv_unit_dispersion_simulator
 from data_gen.examples.gen_navier_stokes import simulator as ns_simulator
 from data_gen.examples.gen_phi41 import simulator as phi41_simulator
 from data_gen.examples.gen_phi42 import solver as phi42_simulator
@@ -146,7 +146,7 @@ def test_multiplicative_noise_uses_left_endpoint():
 
 def test_kdv_q_noise():
     # Two paths on the default grid. The coarse solve can blow up even for smooth noise.
-    for simulate in (kdv_simulator, kdv_refine_simulator):
+    for simulate in (kdv_simulator, kdv_unit_dispersion_simulator):
         np.random.seed(42)
         _, t, w, sol = simulate(a=0, b=1, Nx=128, s=0, t=0.5, Nt=50, noise_type="Q",
                                 sigma=0.1, truncation=256, fix_u0=True, num=2)
@@ -177,9 +177,9 @@ def test_kdv_smoke():
     assert sol.shape == (2, 8, 5)
 
 
-def test_kdv_refine_smoke():
+def test_kdv_unit_dispersion_smoke():
     np.random.seed(0)
-    x, t, w, sol = kdv_refine_simulator(
+    x, t, w, sol = kdv_unit_dispersion_simulator(
         a=0.0,
         b=1.0,
         Nx=8,

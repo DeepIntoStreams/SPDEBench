@@ -1,3 +1,5 @@
+"""Generate periodic KdV paths with u_t = -0.1 u_xxx + 6 u u_x + sigma xi."""
+
 # Portions of this code adapted from https://github.com/crispitagorico/torchspde
 # Modified for current implementation by the authors of SPDEBench
 

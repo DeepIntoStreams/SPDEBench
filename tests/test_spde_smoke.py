@@ -127,6 +127,17 @@ def test_wave_smoke():
     assert sol.shape == (2, 5, 5)
 
 
+def test_kdv_q_noise():
+    # Two paths on the default grid. The coarse solve can blow up even for smooth noise.
+    for simulate in (kdv_simulator, kdv_refine_simulator):
+        np.random.seed(42)
+        _, t, w, sol = simulate(a=0, b=1, Nx=128, s=0, t=0.5, Nt=50, noise_type="Q",
+                                sigma=0.1, truncation=256, fix_u0=True, num=2)
+        assert len(t) == w.shape[-1] == sol.shape[-1] == 51
+        assert w.shape[0] == sol.shape[0] == 2
+        assert np.max(np.abs(sol)) < 2
+
+
 def test_kdv_smoke():
     np.random.seed(0)
     x, t, w, sol = kdv_simulator(

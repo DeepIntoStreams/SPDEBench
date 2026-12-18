@@ -21,11 +21,12 @@ def smooth_corr( modes, lengths, r):
         return 0.0
     return (j // 2 + 1) ** (-r)
 
+@np.errstate(over="raise", invalid="raise")
 def simulator(a, b, Nx, s, t, Nt, noise_type, sigma, truncation, fix_u0, num):
     noise = (
         NoiseND(
             covariance="q_wiener",
-            q_spectrum=lambda modes, lengths: q_spectrum(modes, lengths, 5.001),
+            q_spectrum=lambda modes, lengths: smooth_corr(modes, lengths, 5.001),
         )
         if noise_type == "Q"
         else NoiseND(covariance="cylindrical")
@@ -43,31 +44,17 @@ def simulator(a, b, Nx, s, t, Nt, noise_type, sigma, truncation, fix_u0, num):
     else:
         print("u0 is fixed!")
 
-    # stochastic forcing
-    if noise_type == 'Q':
-        r = 4  # Creates r/2 spatially smooth noise
-        corr = lambda modes, lengths: smooth_corr(modes, lengths, r + 1.001)
-        noise_q = NoiseND(covariance='q_wiener', q_spectrum=corr)
-        W_smooth = noise_q.WN_space_time_KPZ(
-            s, t, dt * 0.1,
-            bounds=((a, b),),
-            steps=(dx,),
-            truncation=(truncation + 1,),
-        )
-        W_smooth = W_smooth[:, ::10, :]
-    elif noise_type == 'cyl':
-        W_smooth = noise.WN_space_time(
-            s,
-            t,
-            dt,
-            bounds=((a, b),),
-            steps=(dx,),
-            truncation=(truncation + 1,),
-            num=num,
-        )
-    else:
-        print('Invalid noise type!')
-        exit(0)
+    # Integrate on the noise grid and subsample both paths at the same times.
+    if noise_type not in ('Q', 'cyl'):
+        raise ValueError(f"Invalid noise type: {noise_type}")
+    stride = 10 if noise_type == 'Q' else 1
+    W_smooth = noise.WN_space_time(
+        s, t, dt / stride,
+        bounds=((a, b),),
+        steps=(dx,),
+        truncation=(truncation + 1,),
+        num=num,
+    )
 
     L_kdv = [0, 0, 0, -0.1, 0]
     mu_kdv = lambda x: 0
@@ -84,8 +71,8 @@ def simulator(a, b, Nx, s, t, Nt, noise_type, sigma, truncation, fix_u0, num):
         Burgers=6,
     )
 
-    W = W_smooth.transpose(0,2,1)
-    soln = KdV.transpose(0,2,1)
+    W = W_smooth[:, ::stride, :].transpose(0,2,1)
+    soln = KdV[:, ::stride, :].transpose(0,2,1)
     return O_X, O_T, W, soln
 
 @hydra.main(version_base=None, config_path="../configs/", config_name="KdV")

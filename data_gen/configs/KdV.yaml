@@ -5,6 +5,9 @@ sim:
   s: 0
   t: 0.5
   Nt: 50  # dt = (t-s)/Nt = 1e-2
+  # Unit dispersion variant: sim.dispersion=-1 sim.burgers=-6 save_format=h5
+  dispersion: -0.1  # coefficient of u_xxx
+  burgers: 6  # coefficient of u u_x
   noise_type: Q  # ${noise_type}  # either 'cyl' or 'Q'
   truncation: 256  # sim.truncation=32,64,128,256
   sigma: 0.1  # coefficient of additive diffusive term
@@ -13,5 +16,6 @@ sim:
 
 seed: 42
 
+save_format: mat  # mat or h5
 save_dir: '../results/KdV+/'
 save_name: 'KdV+'

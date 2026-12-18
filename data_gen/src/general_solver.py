@@ -35,16 +35,10 @@ def general_1d_solver(L, u0, W, mu, sigma=lambda x: 1, T=1, X=1, Burgers=0, KPZ=
     M, N = W.shape[-1], W.shape[-2] - 1,
     dt = T / N
 
-    # Time deirvative of the noise
+    if W.ndim == 2:
+        W = W[None, ...]
 
-    if len(W.shape) > 2:
-        dW = np.zeros(W.shape)
-        dW[:, 1:, :] = np.diff(W, axis=1)
-    else:
-        dW = np.zeros((1, W.shape[0], W.shape[1]))
-        dW[:, 1:, :] = np.diff(W, axis=0)
-
-    K = np.arange(M)  # Fourier space
+    K = np.fft.fftfreq(M, d=1 / M)
     # Space derivatives in Fourier space. These are analogues of central finite difference in Fourier Space
     # All these give an error of O(N^{-2}) if n-th derivative is approximated by (2*np.pi*K)^n
 
@@ -59,47 +53,40 @@ def general_1d_solver(L, u0, W, mu, sigma=lambda x: 1, T=1, X=1, Burgers=0, KPZ=
     else:
         Dk = 1
 
-    if compl:
-        soln = np.zeros(dW.shape) + 1j * np.zeros(dW.shape)
-    else:
-        soln = np.zeros(dW.shape)
+    # Strang splitting on the retained Fourier modes (two-thirds rule).
+    keep = 3 * np.abs(K) < M
+    half = np.exp(0.5 * dt * Lk)
+    mu, sigma = np.vectorize(mu), np.vectorize(sigma)
 
-    soln[:, 0, :] = u0  # set the initial condition
+    def physical(w):
+        u = np.fft.ifft(w)
+        return u if compl else u.real
 
-    w = np.fft.fft(u0, axis=-1)
-    dealias = np.zeros(M)
-    dealias[:M//3] = 1.0          # <-- add these two lines once, BEFORE the time loop
-    dealias[-M//3:] = 1.0 
-    for i in tqdm(range(1, N + 1)):
-
-        Extra_nonlinearity = 0
-        if Burgers != 0 or KPZ != 0:
-            diff = np.zeros((soln.shape[0], M))
-            diff[:, 1:] = np.diff(soln[:, i - 1, :], axis=1) * M / X
-            diff[:, 0] = (soln[:, i - 1, 0] - soln[:, i - 1, -1]) * M / X
+    def drift(w):
+        u = physical(w)
+        rhs = Dk * np.fft.fft(mu(u))
         if Burgers != 0:
-            u_phys = soln[:, i - 1, :]
-            u_sq_hat = np.fft.fft(u_phys ** 2, axis=-1) * dealias
-            du_sq = np.fft.ifft(dx * u_sq_hat, axis=-1).real
-            Extra_nonlinearity += Burgers * 0.5 * du_sq   # 6 * 0.5 * ∂_x(u²) = 3∂_x(u²) = 6u∂_x u
-        if KPZ != 0:  # add KPZ nonlinearity (\partial_x u)^2
-            Extra_nonlinearity += KPZ * diff * diff
+            rhs += 0.5 * Burgers * dx * np.fft.fft(u**2)
+        if KPZ != 0:
+            diff = (u - np.roll(u, 1, axis=-1)) * M / X
+            rhs += KPZ * np.fft.fft(diff**2)
+        return dt * keep * rhs
 
-        # non-linearities in the physical space
-        RHS_drift = np.vectorize(mu)(soln[:, i - 1, :]) * dt
-        RHS_extra = Extra_nonlinearity * dt
-        RHS_noise = np.vectorize(sigma)(soln[:, i - 1, :]) * dW[:, i, :]
+    soln = np.empty(W.shape, dtype=complex if compl else float)
+    soln[:, 0] = u0
+    w = np.fft.fft(u0) * keep
+    for i in tqdm(range(1, N + 1)):
+        # Freeze the Itô coefficient at the left endpoint. Use each increment once.
+        dW = W[:, i] - W[:, i - 1]
+        kick = 0.5 * keep * np.fft.fft(sigma(soln[:, i - 1]) * dW)
 
-        # updating the Fourier transform for the next time step
-        w = ((1 + 0.5 * Lk * dt) * w + np.fft.fft(RHS_noise + RHS_extra, axis=-1) + Dk * np.fft.fft(RHS_drift,
-                                                                                                    axis=-1)) / (
-                        1 - 0.5 * Lk * dt)
-        w = w * dealias
-        w[~np.isfinite(w)] = 0.0 
-        # Going back to the physiscal space
-        if compl:
-            soln[:, i, :] = np.fft.ifft(w, axis=-1)
-        else:
-            soln[:, i, :] = np.fft.ifft(w, axis=-1).real
+        # Exact linear half steps surround RK4 for the nonlinear drift.
+        v = half * w + kick
+        k1 = drift(v)
+        k2 = drift(v + 0.5 * k1)
+        k3 = drift(v + 0.5 * k2)
+        k4 = drift(v + k3)
+        w = half * (v + (k1 + 2 * k2 + 2 * k3 + k4) / 6 + kick)
+        soln[:, i] = physical(w)
 
     return soln, np.linspace(0, T, N + 1), np.linspace(0, X, M + 1)[:-1]

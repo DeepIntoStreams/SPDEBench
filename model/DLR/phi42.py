@@ -28,21 +28,6 @@ class Phi42LatentFeatureBuilder(nn.Module):
             diffusion=diffusion,
             noise_scale=1.0,
         )
-        # This deterministic operator belongs to the evaluation grid, not the
-        # learned checkpoint. Reconstruct it instead of loading stale spacing.
-        self.operator.register_buffer(
-            "heat_filter", self.operator.heat_filter, persistent=False
-        )
-
-    def heat_integrate(self, source: torch.Tensor) -> torch.Tensor:
-        """Autograd-safe counterpart of the cached base-feature recurrence."""
-        states = [torch.zeros_like(source[:, 0])]
-        for time_index in range(1, self.operator.nt):
-            states.append(
-                self.operator.heat_step(states[-1])
-                + source[:, time_index] * self.operator.dt
-            )
-        return torch.stack(states, dim=1)
 
     def forward(
         self, integrated_noise: torch.Tensor, latent: torch.Tensor
@@ -50,9 +35,9 @@ class Phi42LatentFeatureBuilder(nn.Module):
         return torch.stack(
             (
                 latent,
-                self.heat_integrate(latent),
-                self.heat_integrate(integrated_noise * latent),
-                self.heat_integrate(latent.square()),
+                self.operator.heat_integrate(latent),
+                self.operator.heat_integrate(integrated_noise * latent),
+                self.operator.heat_integrate(latent.square()),
             ),
             dim=-1,
         )

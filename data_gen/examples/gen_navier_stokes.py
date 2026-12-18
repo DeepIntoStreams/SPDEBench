@@ -14,7 +14,7 @@ import os.path as osp
 import sys
 current_directory = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(osp.join(current_directory, "..", ".."))
-from data_gen.src.generator_sns import navier_stokes_2d
+from data_gen.src.generator_sns import navier_stokes_2d, time_step_count
 from data_gen.src.random_forcing import GaussianRF
 from timeit import default_timer
 
@@ -35,7 +35,7 @@ def simulator(cfg):
 
     # Number of snapshots from solution
     T = cfg.T
-    record_steps = int(T / (cfg.delta_t))
+    record_steps = time_step_count(T, cfg.delta_t)
 
     # Prepare save_dir
     ic_type = 'xi' if cfg.fix_u0 else 'u0_xi'
@@ -64,19 +64,18 @@ def simulator(cfg):
         time = torch.zeros(record_steps + 1)
         time[1:] = sol_t.cpu()
         sol = torch.cat([w0[..., None], sol], dim=-1)
-        forcing = torch.cat([torch.zeros_like(w0)[..., None], forcing], dim=-1)  # [bsize, x, y, T/delta_t + 1]
 
         c += bsize
         t1 = default_timer()
         print(j, c, t1 - t0)
 
-        # sum forcing in each time period
-        forcing = forcing[..., :sub_t * ((record_steps + 1) // sub_t)]
-        forcing = forcing.view(*forcing.shape[:-1], (record_steps + 1) // sub_t, sub_t)  # [..., T_steps//sub_t, sub_t]
-        summed_forcing = forcing.sum(dim=-1)  # [bsize, x, y, T_steps//sub_t]
+        # forcing[..., 0] advances the initial state to the first time step.
+        intervals = record_steps // sub_t
+        forcing = forcing[..., :intervals * sub_t]
+        summed_forcing = forcing.reshape(*forcing.shape[:-1], intervals, sub_t).sum(dim=-1)
 
         scipy.io.savemat(folder + f'NS_small_{j}.mat',
-                         mdict={'t': time.numpy(),
+                         mdict={'t': time[::sub_t].numpy(),
                                 'sol': sol[:, ::sub_x, ::sub_x, ::sub_t].cpu().numpy(),  # [bsize, x, y, T_steps//sub_t + 1]
                                 'forcing': summed_forcing[:, ::sub_x, ::sub_x, :].cpu().numpy(),  # [bsize, x, y, T_steps//sub_t]
                                 'param': stochastic_forcing})

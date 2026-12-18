@@ -19,6 +19,14 @@ def test_partition_nd_matches_axis_shape():
     assert z.shape == (3,)
 
 
+@pytest.mark.parametrize("basis", ["sincos", "fourier"])
+def test_noise_includes_last_frame_despite_roundoff(basis):
+    noise = NoiseND(basis=basis)
+    dt = 0.5 / 75 / 10  # 0.5 / dt is just below 750.
+    w = noise.WN_space_time(0, 0.5, dt, ((0, 1),), (1 / 8,), (3,))
+    assert len(noise.partition_axis(0, 0.5, dt)) == len(w) == 751
+
+
 def test_wiener_noise_shapes_for_1d_2d_3d():
     noise = NoiseND()
     np.random.seed(0)

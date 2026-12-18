@@ -72,7 +72,7 @@ class NoiseND:
 
     @staticmethod
     def partition_axis(a: float, b: float, step: float) -> np.ndarray:
-        return np.linspace(a, b, int((b - a) / step) + 1)
+        return np.linspace(a, b, round((b - a) / step) + 1)
 
     def partition_nd(self, bounds, steps) -> tuple[np.ndarray, ...]:
         if len(bounds) != len(steps):
@@ -200,14 +200,14 @@ class NoiseND:
 
     @staticmethod
     def _brownian(start, stop, dt, n_modes):
-        n_steps = int((stop - start) / dt) + 1
+        n_steps = round((stop - start) / dt) + 1
         incr = np.random.normal(scale=np.sqrt(dt), size=(n_steps, n_modes))
         incr[0] = 0
         return np.cumsum(incr, axis=0)
 
     @staticmethod
     def _fourier_brownian(start, stop, dt, mode_shape):
-        n_steps = int((stop - start) / dt) + 1
+        n_steps = round((stop - start) / dt) + 1
         incr = np.random.normal(scale=np.sqrt(dt / 2.0), size=(n_steps, *mode_shape))
         incr = incr + 1j * np.random.normal(scale=np.sqrt(dt / 2.0), size=(n_steps, *mode_shape))
         incr[0] = 0

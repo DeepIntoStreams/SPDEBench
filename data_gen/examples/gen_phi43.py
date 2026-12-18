@@ -2,6 +2,7 @@ import os
 import os.path as osp
 import sys
 
+import h5py
 import hydra
 import numpy as np
 import scipy.io
@@ -54,6 +55,20 @@ def build_save_dict(x, y, z, t, w, sol, spde, pre, save_single_path_tcxyz):
     return mdict
 
 
+MAT_V5_LIMIT = 2**31  # Keep each MAT variable below 2 GiB for MATLAB compatibility.
+
+
+def save_dataset(stem, arrays):
+    # Keep small MAT files compatible. Large runs exceed the MAT v5 per-variable limit.
+    if any(value.nbytes >= MAT_V5_LIMIT for value in arrays.values()):
+        with h5py.File(stem + ".h5", "w") as handle:
+            for key, value in arrays.items():
+                handle[key] = value
+        return stem + ".h5"
+    scipy.io.savemat(stem + ".mat", arrays)
+    return stem + ".mat"
+
+
 def resolve_save_dir(save_dir):
     if osp.isabs(save_dir):
         return save_dir
@@ -103,8 +118,7 @@ def main(cfg: DictConfig):
     save_dir = resolve_save_dir(cfg.save_dir)
     os.makedirs(save_dir, exist_ok=True)
     ic_type = "xi" if cfg.sim.fix_u0 else "u0_xi"
-    filename = f"{cfg.save_name}_{ic_type}_N{cfg.sim.N}_steps{cfg.sim.steps}_{cfg.sim.num}.mat"
-    save_path = osp.join(save_dir, filename)
+    filename = f"{cfg.save_name}_{ic_type}_N{cfg.sim.N}_steps{cfg.sim.steps}_{cfg.sim.num}"
 
     mdict = build_save_dict(
         x=x,
@@ -117,7 +131,7 @@ def main(cfg: DictConfig):
         pre=pre,
         save_single_path_tcxyz=cfg.save_single_path_tcxyz,
     )
-    scipy.io.savemat(save_path, mdict=mdict)
+    save_path = save_dataset(osp.join(save_dir, filename), mdict)
 
     print("Saved to", save_path)
     print("X shape:", x.shape)

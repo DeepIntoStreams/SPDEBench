@@ -14,6 +14,13 @@ from tqdm import tqdm
 from data_gen.src.random_forcing import get_twod_bj, get_twod_dW, get_twod_dW_revised
 
 
+def time_step_count(T, delta_t):
+    # Ignore roundoff at integer ratios and keep the solver's ceiling otherwise.
+    ratio = T / delta_t
+    nearest = round(ratio)
+    return nearest if math.isclose(ratio, nearest, rel_tol=1e-12) else math.ceil(ratio)
+
+
 # a: domain where we are solving
 # w0: initial vorticity
 # f: deterministic forcing term
@@ -30,7 +37,7 @@ def navier_stokes_2d(a, w0, f, visc, T, delta_t=1e-4, record_steps=1, stochastic
     k_max2 = math.floor(N2 / 2.0)
 
     # Number of steps to final time
-    steps = math.ceil(T / delta_t)
+    steps = time_step_count(T, delta_t)
 
     # Initial vorticity to Fourier space
     w_h = torch.fft.fftn(w0, dim=[1, 2])
